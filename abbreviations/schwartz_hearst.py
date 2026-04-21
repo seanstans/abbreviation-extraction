@@ -294,40 +294,54 @@ def select_definition_augmented(definition, abbrev):
     # Strip hyphens so e.g. "EAP-AKA" is treated as "EAPAKA"
     abbrev_chars = [c for c in abbrev if c != '-']
 
-    s_index = -1
-    l_index = -1
+    def _match(require_uppercase):
+        s_index = -1
+        l_index = -1
 
-    while 1:
-        try:
-            long_char = definition[l_index].lower()
-        except IndexError:
-            raise
+        while True:
+            try:
+                lf_char = definition[l_index]
+            except IndexError:
+                raise ValueError("definition {} was not found in {}".format(abbrev, definition))
 
-        short_char = abbrev_chars[s_index].lower()
+            sf_char = abbrev_chars[s_index]
 
-        if not short_char.isalnum():
-            s_index -= 1
-            continue
+            if not sf_char.lower().isalnum():
+                s_index -= 1
+                continue
 
-        if s_index == -1 * len(abbrev_chars):
-            if short_char == long_char:
-                if l_index == -1 * len(definition) or not definition[l_index - 1].isalpha():
-                    break
+            char_matches = sf_char.lower() == lf_char.lower()
+            if require_uppercase and sf_char.isupper():
+                char_matches = char_matches and lf_char.isupper()
+
+            if s_index == -1 * len(abbrev_chars):
+                if char_matches:
+                    if l_index == -1 * len(definition) or not definition[l_index - 1].isalpha():
+                        return l_index
+                    else:
+                        l_index -= 1
                 else:
                     l_index -= 1
+                    if l_index == -1 * (len(definition) + 1):
+                        raise ValueError("definition {} was not found in {}".format(abbrev, definition))
             else:
-                l_index -= 1
-                if l_index == -1 * (len(definition) + 1):
-                    raise ValueError("definition {} was not found in {}".format(abbrev, definition))
+                if char_matches:
+                    s_index -= 1
+                    l_index -= 1
+                else:
+                    l_index -= 1
 
-        else:
-            if short_char == long_char:
-                s_index -= 1
-                l_index -= 1
-            else:
-                l_index -= 1
+    # Try strict match first (uppercase abbreviation chars must align with uppercase
+    # expansion chars); fall back to lenient case-insensitive matching if strict fails.
+    try:
+        l_index = _match(require_uppercase=True)
+    except (ValueError, IndexError):
+        l_index = _match(require_uppercase=False)
 
-    new_candidate = Candidate(definition[l_index:len(definition)])
+    matched_text = definition[l_index:len(definition)]
+    # Strip possessive suffix only when it trails the entire expansion
+    matched_text = regex.sub(r"['’]s$", "", matched_text)
+    new_candidate = Candidate(matched_text)
     new_candidate.set_position(definition.start, definition.stop)
     definition = new_candidate
 
