@@ -267,6 +267,83 @@ def select_definition(definition, abbrev):
     return definition
 
 
+def select_definition_augmented(definition, abbrev):
+    """
+    Takes a definition candidate and an abbreviation candidate
+    and returns True if the chars in the abbreviation occur in the definition
+
+    Based on
+    A simple algorithm for identifying abbreviation definitions in biomedical texts, Schwartz & Hearst
+    :param definition: candidate definition
+    :param abbrev: candidate abbreviation
+    :return:
+    """
+
+    # Reject plain words: require more uppercase than lowercase characters
+    upper = sum(1 for c in abbrev if c.isupper())
+    lower = sum(1 for c in abbrev if c.islower())
+    if upper < lower:
+        raise ValueError('Abbreviation rejected: more lowercase than uppercase characters')
+
+    if len(definition) < len(abbrev):
+        raise ValueError('Abbreviation is longer than definition')
+
+    if abbrev in definition.split():
+        raise ValueError('Abbreviation is full word of definition')
+
+    # Strip hyphens so e.g. "EAP-AKA" is treated as "EAPAKA"
+    abbrev_chars = [c for c in abbrev if c != '-']
+
+    s_index = -1
+    l_index = -1
+
+    while 1:
+        try:
+            long_char = definition[l_index].lower()
+        except IndexError:
+            raise
+
+        short_char = abbrev_chars[s_index].lower()
+
+        if not short_char.isalnum():
+            s_index -= 1
+            continue
+
+        if s_index == -1 * len(abbrev_chars):
+            if short_char == long_char:
+                if l_index == -1 * len(definition) or not definition[l_index - 1].isalpha():
+                    break
+                else:
+                    l_index -= 1
+            else:
+                l_index -= 1
+                if l_index == -1 * (len(definition) + 1):
+                    raise ValueError("definition {} was not found in {}".format(abbrev, definition))
+
+        else:
+            if short_char == long_char:
+                s_index -= 1
+                l_index -= 1
+            else:
+                l_index -= 1
+
+    new_candidate = Candidate(definition[l_index:len(definition)])
+    new_candidate.set_position(definition.start, definition.stop)
+    definition = new_candidate
+
+    tokens = len(definition.split())
+    length = len(abbrev)
+
+    if tokens > min([length + 5, length * 2]):
+        raise ValueError("did not meet min(|A|+5, |A|*2) constraint")
+
+    # Do not return definitions that contain unbalanced parentheses
+    if definition.count('(') != definition.count(')'):
+        raise ValueError("Unbalanced parentheses not allowed in a definition")
+
+    return definition
+
+
 def extract_abbreviation_definition_pairs(file_path=None,
                                           doc_text=None,
                                           most_common_definition=False,
