@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "abbreviations"
-version = "0.2.5"
+version = "0.3.0"
 description = "Python3 implementation of the Schwartz-Hearst algorithm for extracting abbreviation-definition pairs"
 license = { text = "MIT" }
 authors = [
