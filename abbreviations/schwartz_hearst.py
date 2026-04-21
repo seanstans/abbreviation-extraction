@@ -152,7 +152,7 @@ def get_definition(candidate, sentence):
     :return: candidate definition for this abbreviation
     """
     # Take the tokens in front of the candidate
-    tokens = regex.split(r'[\s\-]+', sentence[:candidate.start - 2].lower())
+    tokens = regex.split(r'[\s–\-]+', sentence[:candidate.start - 2].lower())
     # the char that we are looking for
     key = candidate[0].lower()
 
@@ -292,7 +292,7 @@ def select_definition_augmented(definition, abbrev):
         raise ValueError('Abbreviation is full word of definition')
 
     # Strip hyphens so e.g. "EAP-AKA" is treated as "EAPAKA"
-    abbrev_chars = [c for c in abbrev if c != '-']
+    abbrev_chars = [c for c in abbrev if c not in '-–']
 
     def _match(require_uppercase):
         s_index = -1
@@ -380,7 +380,8 @@ def extract_abbreviation_definition_pairs(file_path=None,
 
     for i, sentence in sentence_iterator:
         # Remove any quotes around potential candidate terms
-        clean_sentence = regex.sub(r'([(])[\'"\p{Pi}]|[\'"\p{Pf}]([);:])', r'\1\2', sentence)
+        clean_sentence = sentence.replace('\xa0', ' ')
+        clean_sentence = regex.sub(r'([(])[\'"\p{Pi}«]|[\'"\p{Pf}»]([);:])', r'\1\2', clean_sentence)
         try:
             for candidate in best_candidates(clean_sentence):
                 try:
